@@ -6,6 +6,10 @@ FROM node:26.14.0-alpine3.23@sha256:b8c56f4bf34a261b6f580d6b0bc56cee3bd0271208a8
 # Node 26 images no longer bundle yarn; pin the version older images shipped.
 RUN npm install -g --no-fund --no-audit yarn@1.22.22
 
+# Alpine has no postgresql19-client for 3.23, so the backup/migrate tools are
+# taken from the server image. Keep in sync with the db image in docker-compose.yml.
+FROM postgres:19.0-alpine3.23@sha256:40ad7e457013448b5522c6c5d30dccb8248959c41adc0e56c1785be4293bbd67 AS pg-client
+
 # Build frontend
 FROM node-base AS frontend-builder
 
@@ -65,6 +69,8 @@ WORKDIR /app
 # the notification service and the one-shot db migration (db/migrate.sh).
 # Node comes from the builder base so build and runtime share a version.
 COPY --from=backend-builder /usr/local/bin/node /usr/local/bin/node
+COPY --from=pg-client /usr/local/bin/pg_dump /usr/local/bin/pg_restore /usr/local/bin/psql /usr/local/bin/pg_isready /usr/local/bin/
+COPY --from=pg-client /usr/local/lib/libpq.so.5* /usr/local/lib/
 
 # apk upgrade pulls in patched packages released after the base image was
 # built (curl, libexpat, libssl3, libuuid CVEs), since the base image tag
@@ -73,7 +79,8 @@ RUN apk upgrade --no-cache && \
     apk add --no-cache \
     libatomic \
     libstdc++ \
-    postgresql18-client && \
+    keyutils-libs krb5-libs libcom_err libedit libldap libsasl \
+    libncursesw lz4-libs zlib zstd-libs && \
     mkdir -p api service uploads && \
     chown nginx:nginx /app/uploads && \
     chown -R nginx:nginx /var/cache/nginx
