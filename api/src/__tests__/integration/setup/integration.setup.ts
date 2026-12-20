@@ -56,6 +56,10 @@ afterAll(async () => {
   if (testPool) {
     await testPool.end();
   }
+  // Each file's session store prunes through the app pool on a timer; while
+  // any pool stays open those timers keep reconnecting and Jest never exits.
+  const { pool } = await import('../../../db');
+  await pool.end();
 });
 
 // Supertest Cookie header expects a string; set-cookie from response is an array
