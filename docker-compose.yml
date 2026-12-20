@@ -59,10 +59,47 @@ x-app: &app
   user: nginx
   init: true
 
+x-pg-upgrade: &pg-upgrade
+  <<: *defaults
+  restart: "no"
+  user: postgres
+  entrypoint: ["bash", "/usr/local/bin/pg-upgrade.sh"]
+  environment: *db
+  secrets:
+    - postgres_password
+  volumes:
+    - db_data:/var/lib/postgresql
+    - ./db/pg-upgrade.sh:/usr/local/bin/pg-upgrade.sh:ro
+  tmpfs:
+    - /tmp:mode=1777
+    - /var/run/postgresql:uid=70,gid=70,mode=0775
+
 services:
+  # One-shot pair that moves db_data to db's PostgreSQL major when it still
+  # holds the previous one; both exit straight away otherwise. See
+  # db/pg-upgrade.sh.
+  db-upgrade-dump:
+    <<: *pg-upgrade
+    # The previous major: bump it with db's major (Dependabot skips majors).
+    image: postgres:18.4-alpine3.23@sha256:996d0920e4ff9df1fc19dacb904492f3c1ec0ec1cc338f0ad7123be7731c5f5e
+    command: ["dump"]
+    # Only to detect a db container still running the old major.
+    networks:
+      - backend
+
+  db-upgrade-restore:
+    <<: *pg-upgrade
+    image: &postgres-image postgres:19.0-alpine3.23@sha256:40ad7e457013448b5522c6c5d30dccb8248959c41adc0e56c1785be4293bbd67
+    command: ["restore"]
+    network_mode: none
+    mem_limit: 512m
+    depends_on:
+      db-upgrade-dump:
+        condition: service_completed_successfully
+
   db:
     <<: *defaults
-    image: postgres:19.0-alpine3.23@sha256:40ad7e457013448b5522c6c5d30dccb8248959c41adc0e56c1785be4293bbd67
+    image: *postgres-image
     user: postgres
     networks:
       - backend
@@ -84,6 +121,9 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    depends_on:
+      db-upgrade-restore:
+        condition: service_completed_successfully
 
   # One-shot: applies db/init, (re)creates the app role and seeds the admin.
   migrate:

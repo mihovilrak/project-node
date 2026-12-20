@@ -12,7 +12,8 @@ Project Node runs as a Docker Compose stack on a single host. This page covers a
 
 | Service | Role |
 | --- | --- |
-| `db` | PostgreSQL 18. No host port. |
+| `db-upgrade-dump`, `db-upgrade-restore` | One-shot: move the data to a new PostgreSQL major before `db` starts; see [Upgrade](/operations/upgrade#postgresql-major-upgrade). Exit straight away otherwise. |
+| `db` | PostgreSQL 19. No host port. |
 | `migrate` | One-shot: applies the schema, creates the app database role, seeds the `admin` user, then exits. |
 | `api` | Express API on port 5000, inside the stack only. |
 | `notifications` | In-app and email notifications. |

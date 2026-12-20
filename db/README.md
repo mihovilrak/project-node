@@ -65,6 +65,7 @@ The `backup` compose service ([backup-scheduler.sh](backup-scheduler.sh)) runs [
 - It connects as `POSTGRES_USER` with the password from the `postgres_password` secret.
 - Run a backup now: `docker compose exec backup sh /app/db/backup.sh`.
 - Restore: `docker compose exec -T db pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists < db/backup/<file>.dump`. Add `-j 4` to restore in parallel, or `-t <table>` for a single table.
+- A new PostgreSQL major can't read the old major's data; the `db-upgrade-dump` and `db-upgrade-restore` services ([pg-upgrade.sh](pg-upgrade.sh)) migrate it on `docker compose up`. See [Upgrade](../docs/operations/upgrade.md#postgresql-major-upgrade).
 - List a dump's contents without restoring: `pg_restore --list db/backup/<file>.dump`.
 
 ### Offsite copies
